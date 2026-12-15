@@ -1,0 +1,117 @@
+{
+  "impl": "tauri",
+  "label": "linux-tauri-nocomp",
+  "date": "2026-12-15T01:59:16Z",
+  "machine": {
+    "platform": "linux",
+    "os": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "git_commit": "db0ef4f",
+  "loc_app": {
+    "tool": "tokei",
+    "languages": {
+      "CSS": {
+        "code": 2543,
+        "comments": 162,
+        "blanks": 416,
+        "files": 1
+      },
+      "HTML": {
+        "code": 361,
+        "comments": 14,
+        "blanks": 25,
+        "files": 1
+      },
+      "JavaScript": {
+        "code": 1932,
+        "comments": 237,
+        "blanks": 394,
+        "files": 5
+      },
+      "Rust": {
+        "code": 1933,
+        "comments": 38,
+        "blanks": 186,
+        "files": 8
+      }
+    },
+    "total_code": 6769,
+    "total_lines": 8241,
+    "rust_inline_test_lines": 659
+  },
+  "loc_tests": {
+    "tool": "tokei",
+    "languages": {
+      "JavaScript": {
+        "code": 155,
+        "comments": 7,
+        "blanks": 21,
+        "files": 3
+      },
+      "Python": {
+        "code": 178,
+        "comments": 1,
+        "blanks": 27,
+        "files": 2
+      }
+    },
+    "total_code": 333,
+    "total_lines": 389
+  },
+  "toolchain": {
+    "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+    "cargo": "cargo 1.97.0 (c980f4866 2026-06-30)",
+    "tauri": "tauri-cli 2.13.1"
+  },
+  "build": {
+    "clean_build_seconds": 199.4525497929999,
+    "package_ok": true,
+    "incremental_build_seconds": 79.4607142320001,
+    "binary_mb": 6.616798400878906,
+    "target_dir_mb": 2000.6542778015137,
+    "unpacked_dir": "deb contents",
+    "unpacked_mb": 6.850632667541504,
+    "unpacked_files": 6,
+    "artifacts": [
+      {
+        "file": "InkDrift_1.0.0_amd64.deb",
+        "mb": 3.0731163024902344
+      },
+      {
+        "file": "InkDrift_1.0.0_amd64.AppImage",
+        "mb": 78.09618377685547
+      }
+    ]
+  },
+  "dependencies": {
+    "direct_prod": 15,
+    "direct_prod_names": [
+      "tauri",
+      "tauri-plugin-dialog",
+      "tauri-plugin-opener",
+      "serde",
+      "serde_json",
+      "reqwest",
+      "tokio",
+      "url",
+      "base64",
+      "keyring",
+      "chrono",
+      "aes",
+      "cbc",
+      "pbkdf2",
+      "sha1"
+    ],
+    "transitive_prod_packages": 333,
+    "transitive_all_packages": 354
+  },
+  "tests": {
+    "command": "cargo test --release",
+    "ok": true,
+    "tests": 44,
+    "wall_seconds_median": 0.45797739699992235,
+    "runs": 5
+  },
+  "note": "Same build as linux-tauri; only the runtime setting differs."
+}

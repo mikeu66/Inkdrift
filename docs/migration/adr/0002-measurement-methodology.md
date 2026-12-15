@@ -36,7 +36,7 @@ Runtime numbers come from the packaged build (`dist/linux-unpacked/inkdrift`, `I
 | **Cold start** | The first launch after the OS file cache is dropped (`/proc/sys/vm/drop_caches` on Linux, `sudo purge` on macOS). 3 runs. |
 | **Warm start** | 10 launches after one discarded warm-up. Median reported, with min and max in the JSON. |
 | **Idle CPU** | CPU seconds used by the whole tree during a 20 s idle window, as a percentage of one core. Measured twice: as shipped, and with CSS animations paused (see [findings](../findings.md), F-02). The paused number isolates the runtime's own idle cost. |
-| **Latency** | Measured inside the UI with `performance.now()`: 3 warm-up calls, then 500 iterations for the IPC no-op and 20 for each other operation. Median and p95 reported. |
+| **Latency** | Measured inside the UI with `performance.now()`. Each sample times a **batch** of calls and divides by the batch size; the batch is sized from the warm-up so one batch takes at least about 10 ms (recorded as `batch` in the JSON). WebKit rounds `performance.now()` to 1 ms (Chromium: 0.1 ms), so timing a fast call on its own would read as 0 or 1 ms. 50 samples for the IPC no-op (20 warm-up calls), 20 for each other operation. Median and p95 of the per-call times reported. |
 | **AI overhead** | A request through the app to `perf/mock_ollama.py`, a zero-latency local stand-in for Ollama. Measures the app's own cost (IPC, validation, HTTP, JSON) with model time removed. Nagle's algorithm is disabled in the mock; otherwise a 40 ms delayed-ACK stall dominates the number. |
 
 ### 4. Workload fixtures
@@ -51,6 +51,13 @@ Runtime numbers come from the packaged build (`dist/linux-unpacked/inkdrift`, `I
 | Display | Xvfb 1280x800x24, no GPU | Real display and GPU |
 | Purpose | Reproducible, scriptable, CI-able numbers | What users actually experience |
 | Run with | `perf/run_linux.sh` | `perf/run_macos.sh` |
+
+## Changes to this method
+
+| Date | Change | Why |
+|---|---|---|
+| 2026-12-15 | Batch timing for latency (see above). Electron baseline re-measured with it. | WebKit's 1 ms timer resolution, found when the Tauri build was first measured |
+| 2026-12-15 | Linux Tauri measured twice: as shipped, and with `WEBKIT_DISABLE_COMPOSITING_MODE=1` (recorded under `machine.env_overrides`) | Without a GPU, WebKitGTK composites through Mesa's software OpenGL, which is far costlier than Chromium's software fallback. Reporting both separates the VM's missing GPU from the runtime itself |
 
 ## Known limitations
 

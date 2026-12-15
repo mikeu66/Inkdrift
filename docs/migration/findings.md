@@ -1,5 +1,7 @@
 # Findings
 
+Numbers are from the committed results in [`perf/results/`](../../perf/results/).
+
 Problems found while measuring the Electron baseline. Under the strict-port rule ([ADR 0001](adr/0001-target-architecture.md)), bugs and limits are **carried through the port on purpose** and fixed in Phase 3. That way the before/after comparison measures the migration only, and each fix gets its own measured result.
 
 | ID | Finding | Severity | Plan |
@@ -8,14 +10,19 @@ Problems found while measuring the Electron baseline. Under the strict-port rule
 | F-02 | Saving fails once task data passes 10 MB; edits are silently lost on quit | High (data loss) | Phase 3 |
 | F-03 | Every change re-renders the whole list; cost grows linearly with task count | Medium | Phase 2 / 3 |
 | F-04 | Packaged app ships docs, tests, benchmarks and images to every user | Low (size) | Fixed by Phase 1 |
-| F-05 | Memory peaks at 2.4 GB PSS when working with 10,000 tasks | Medium | Measure in Phase 1 |
+| F-05 | Memory peaks at 2.3 GB PSS when working with 10,000 tasks | Medium | Measure in Phase 1 |
 | F-06 | Electron fetches spell-check dictionaries from Google at startup on Linux and Windows | Low (privacy) | Fixed by Phase 1 |
+| F-07 | Saving an API key reports success even when it was not saved | Medium | Phase 3 |
+| F-08 | Docs say Ollama URLs are limited to localhost; the code accepts any http(s) host | Low | Phase 3 |
+| F-09 | On Linux without a keyring the API key is stored base64-encoded, and Settings then shows "no key" | Low | Phase 3 |
+
+F-01 to F-06 were found while measuring the baseline (Phase 0); F-07 to F-09 while porting each line of `main.js` (Phase 1).
 
 ---
 
 ## F-01: Infinite CSS animations keep the CPU busy while idle
 
-**Evidence.** With the app idle and no tasks, the process tree uses **141% of one core** on Linux. Pausing CSS animations through the harness drops that to **0.1%**. Per-process numbers show where it goes: the GPU/compositor process uses about 98% and the renderer about 44%.
+**Evidence.** With the app idle and no tasks, the process tree uses **138% of one core** on Linux. Pausing CSS animations through the harness drops that to **0.2%**. Per-process numbers show where it goes: the GPU/compositor process uses about 96% and the renderer about 42%.
 
 **Cause.** `styles.css` runs five infinite `gradientShift` animations: on `body`, `h1`, `.nav-btn.active`, `.in-progress-header` and `.in-progress-section`. They animate `background-position`, which the compositor can't move on its own, so the page repaints every frame, forever. The `body` one covers the whole window.
 
@@ -37,7 +44,7 @@ A heavy user can therefore load their data fine and then be unable to save. `sav
 
 ## F-03: Full re-render on every change
 
-**Evidence.** Rendering the list view takes a median **61 ms at 1,000 tasks, 325 ms at 5,000 and 668 ms at 10,000**, which is linear. Every mutation (checking a box, renaming, reordering) calls `render()` and `saveTodos()`. At 5,000 tasks a single checkbox click costs about 325 ms of rendering plus 131 ms of saving, which is clearly noticeable lag.
+**Evidence.** Rendering the list view takes a median **64 ms at 1,000 tasks, 319 ms at 5,000 and 678 ms at 10,000**, which is linear. Every mutation (checking a box, renaming, reordering) calls `render()` and `saveTodos()`. At 5,000 tasks a single checkbox click costs about 319 ms of rendering plus 131 ms of saving, which is clearly noticeable lag.
 
 **Cause.** `renderListView()` clears `innerHTML` and rebuilds every row and its event listeners. Saving serializes, validates and rewrites the entire file.
 
@@ -51,9 +58,9 @@ A heavy user can therefore load their data fine and then be unable to save. `sav
 
 **Plan.** None needed: Tauri bundles only the frontend directory it is given. (The perf harness itself is excluded from the Electron build, so it doesn't inflate the baseline.)
 
-## F-05: Memory peaks at 2.4 GB with 10,000 tasks
+## F-05: Memory peaks at 2.3 GB with 10,000 tasks
 
-**Evidence.** Idle PSS grows from 336 MB (no tasks) to 640 MB (10,000 tasks). Under the workload, PSS peaks at **639 MB at 1,000 tasks, 1.35 GB at 5,000 and 2.36 GB at 10,000**.
+**Evidence.** Idle PSS grows from 318 MB (no tasks) to 621 MB (10,000 tasks). Under the workload, PSS peaks at **585 MB at 1,000 tasks, 1.34 GB at 5,000 and 2.34 GB at 10,000**.
 
 **Cause (likely).** Each load or save copies the whole task list several times: as a JS object graph, through structured clone over IPC, as a JSON string, and in Node's heap. Garbage collection lags behind repeated calls.
 
@@ -66,3 +73,21 @@ A heavy user can therefore load their data fine and then be unable to save. `sav
 **Cause.** Electron's built-in spellchecker downloads Hunspell dictionaries from Google's CDN on Linux and Windows. macOS uses the system spellchecker, so it does not happen there.
 
 **Plan.** None needed: Tauri uses the OS webview's own spellchecker.
+
+## F-07: A failed API key save is reported as success
+
+**Evidence.** In `main.js`, `save-api-key` does `const saved = saveApiKeySecure(key); if (!saved) throw ...`. But `saveApiKeySecure` returns an object (`{ saved, encrypted }`), and an object is always truthy, so the check can never fire. If writing the key fails, the UI still says it was saved.
+
+**Plan.** Ported as is (with a comment in `lib.rs`); Phase 3 checks `result.saved` and shows the error.
+
+## F-08: Ollama URL check is looser than documented
+
+**Evidence.** `docs/ARCHITECTURE.md` says the Ollama base URL is "validated (localhost-style URLs only)". `validateOllamaBaseUrl` only checks that it is a valid http or https URL, so any remote host is accepted, and prompts (including task notes) are sent there.
+
+**Plan.** Phase 3 decides between restricting to loopback and private addresses, or correcting the docs. Either way the user chooses the URL, so this is documentation drift rather than a vulnerability.
+
+## F-09: Linux without a keyring stores the key base64-encoded
+
+**Evidence.** Electron 39 refuses its `basic_text` encryption backend unless the app opts in with `safeStorage.setUsePlainTextEncryption(true)`, which InkDrift does not. So `isEncryptionAvailable()` is false, and the key goes to `key-fallback.dat` as base64. The Settings screen then reports no key, because `hasSecureKeyFile()` only looks for `secure-key.bin`, even though AI features work. Found while generating the OSCrypt test vector for Phase 1.
+
+**Plan.** Ported as is (the Rust app falls back the same way when no keychain is available). Linux is not a release target, so this is low priority for Phase 3.

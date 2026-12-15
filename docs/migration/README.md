@@ -7,7 +7,7 @@ A documented, measured migration of InkDrift from Electron (Node.js + Chromium) 
 | Phase | Scope | Status |
 |---|---|---|
 | **0. Baseline** | Measurement harness, Electron baseline on Linux and macOS, decision records | Linux done, macOS pending |
-| **1. Tauri backend** | Rust backend behind the unchanged HTML/CSS/JS UI; Electron removed at the end | Not started |
+| **1. Tauri backend** | Rust backend behind the unchanged HTML/CSS/JS UI; Electron removed at the end | Ported and measured on Linux; macOS key import and measurements pending |
 | **2. Rust UI** | Move the UI to Leptos one view at a time, measuring each step (go/no-go decided from Phase 1 data) | Not started |
 | **3. Fix findings** | Fix the baseline issues deliberately carried through the port | Not started |
 
@@ -20,6 +20,8 @@ A documented, measured migration of InkDrift from Electron (Node.js + Chromium) 
 | [ADR 0001: Target architecture](adr/0001-target-architecture.md) | Why Tauri v2, why in two phases, and the strict-port rule |
 | [ADR 0002: Measurement methodology](adr/0002-measurement-methodology.md) | How every number is produced, and its limits |
 | [ADR 0003: User data and key migration](adr/0003-user-data-and-key-migration.md) | How existing tasks and encrypted API keys carry over |
+| [Phase 1: Tauri backend](phases/1-tauri-backend.md) | How the backend was ported, how parity was proven, and what was surprising |
+| [Phase 1: Results](phases/1-results.md) | Electron vs Tauri, measured: size, memory, startup, CPU, latency, build |
 
 ## Phase 1 plan: Tauri backend, same UI
 
