@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "InkDrift",
+  "version": "1.0.0",
+  "identifier": "com.inkdrift.app",
+  "build": {
+    "frontendDist": "../ui-dist",
+    "beforeBuildCommand": "node scripts/stage-ui.js",
+    "beforeDevCommand": "node scripts/stage-ui.js"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none'; form-action 'self'; base-uri 'self'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Productivity",
+    "targets": [
+      "appimage",
+      "deb",
+      "dmg",
+      "app"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

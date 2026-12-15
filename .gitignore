@@ -20,3 +20,8 @@ logo-original.png
 # Perf harness venv
 .perf-venv/
 __pycache__/
+
+# Tauri
+ui-dist/
+src-tauri/target/
+src-tauri/gen/
