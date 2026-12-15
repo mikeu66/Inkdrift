@@ -17,7 +17,7 @@
         idleMs: 20000,
         idlePausedMs: 20000,
         postSettleMs: 3000,
-        ipcIterations: 500,
+        ipcIterations: 50,
         ioIterations: 20,
         renderIterations: 20,
         aiIterations: 20,
@@ -37,16 +37,23 @@
         return { n: s.length, min: s[0], median: q(0.5), p95: q(0.95), max: s[s.length - 1], mean };
     }
 
+    // Each sample times a batch of calls and divides by the batch size.
+    // WebKit rounds performance.now() to 1 ms (Chromium: 0.1 ms), so a fast
+    // call timed alone would read as 0 or 1 ms. The batch size is picked from
+    // the warm-up so that one batch takes at least ~10 ms, and is recorded.
     async function bench(name, iterations, fn, warmup = 3) {
         try {
+            const w0 = now();
             for (let i = 0; i < warmup; i++) await fn();
+            const perCall = (now() - w0) / warmup;
+            const batch = Math.min(200, Math.max(1, Math.ceil(10 / Math.max(perCall, 0.01))));
             const samples = [];
             for (let i = 0; i < iterations; i++) {
                 const t0 = now();
-                await fn();
-                samples.push(now() - t0);
+                for (let j = 0; j < batch; j++) await fn();
+                samples.push((now() - t0) / batch);
             }
-            emit('bench', { name, unit: 'ms', ...stats(samples) });
+            emit('bench', { name, unit: 'ms', batch, ...stats(samples) });
         } catch (err) {
             // A failing operation is a finding, not a harness crash: record it and move on.
             emit('bench', { name, failed: true, error: String(err && err.message || err) });
@@ -97,7 +104,7 @@
         emit('info', { todoCount: todos.length, payloadBytes });
 
         // Pure IPC overhead: smallest possible request/response.
-        await bench('ipc_roundtrip', cfg.ipcIterations, () => api.getAppVersion());
+        await bench('ipc_roundtrip', cfg.ipcIterations, () => api.getAppVersion(), 20);
         // Load: IPC + disk read + JSON parse + validation + structured clone back.
         await bench('load_todos', cfg.ioIterations, () => api.loadTodos());
         // Save: structured clone + validation + JSON stringify + disk write.

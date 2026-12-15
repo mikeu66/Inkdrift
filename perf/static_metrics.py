@@ -24,8 +24,11 @@ MB = 1024 * 1024
 # What counts as "the app" (vs tests, tooling and docs).
 APP_SOURCES = {
     "electron": ["main.js", "preload.js", "app.js", "index.html", "styles.css", "lib"],
+    # Phase 1: Rust backend + the unchanged frontend (validate-todos.js is now Rust).
+    "tauri": ["src-tauri/src", "src-tauri/bridge", "scripts/stage-ui.js", "app.js", "index.html", "styles.css",
+              "lib/parse-json-array.js", "lib/stages.js"],
 }
-TEST_SOURCES = {"electron": ["test"]}
+TEST_SOURCES = {"electron": ["test"], "tauri": ["scripts/parity", "test/parse-json-array.test.js"]}
 
 
 def run(cmd, cwd=REPO, env=None):
@@ -136,15 +139,77 @@ def electron_build():
     return out
 
 
-def tests(cmd, runs=5):
+def rust_inline_test_lines():
+    """Lines inside `#[cfg(test)]` modules, which tokei counts as app code."""
+    total = 0
+    for f in (REPO / "src-tauri" / "src").rglob("*.rs"):
+        lines = f.read_text().splitlines()
+        start = next((i for i, l in enumerate(lines) if l.strip() == "#[cfg(test)]"), None)
+        if start is not None:
+            total += sum(1 for l in lines[start:] if l.strip() and not l.strip().startswith("//"))
+    return total
+
+
+def cargo_deps():
+    cwd = REPO / "src-tauri"
+    def unique(edges):
+        p, _ = run(["cargo", "tree", "-e", edges, "--prefix", "none", "--no-dedupe"], cwd=cwd)
+        return len({l.split(" (")[0].strip() for l in p.stdout.splitlines() if l.strip()}) - 1  # minus the app itself
+    manifest = (cwd / "Cargo.toml").read_text()
+    section = manifest.split("[dependencies]", 1)[1].split("\n[", 1)[0]
+    direct = [l.split("=")[0].strip() for l in section.splitlines() if "=" in l and not l.strip().startswith("#")]
+    out = {"direct_prod": len(direct), "direct_prod_names": direct,
+           "transitive_prod_packages": unique("normal"),
+           "transitive_all_packages": unique("normal,build,dev")}
+    return out
+
+
+def tauri_build():
+    out = {}
+    cwd = REPO / "src-tauri"
+    run(["cargo", "clean"], cwd=cwd)
+    env = dict(os.environ, CI="true")  # non-interactive bundlers
+    p, dt = run(["npx", "tauri", "build"], env=env)
+    out["clean_build_seconds"] = dt
+    out["package_ok"] = p.returncode == 0
+    if p.returncode:
+        out["package_log_tail"] = (p.stdout + p.stderr)[-3000:]
+    # Incremental: touch one source file and rebuild the binary only.
+    (cwd / "src" / "lib.rs").touch()
+    _, out["incremental_build_seconds"] = run(["cargo", "build", "--release"], cwd=cwd)
+    release = cwd / "target" / "release"
+    exe = release / ("inkdrift.exe" if sys.platform == "win32" else "inkdrift")
+    out["binary_mb"] = exe.stat().st_size / MB
+    target_size, _ = dir_size(cwd / "target")
+    out["target_dir_mb"] = target_size / MB
+    bundle = release / "bundle"
+    app = next(bundle.rglob("*.app"), None) if sys.platform == "darwin" else None
+    if app:
+        size, files = dir_size(app)
+        out.update(unpacked_dir=app.name, unpacked_mb=size / MB, unpacked_files=files, unpacked_biggest_files=biggest_files(app))
+    else:
+        deb = next(bundle.rglob("*.deb"), None)
+        if deb:
+            # Installed size = the files the .deb puts on disk.
+            listing = subprocess.run(["dpkg-deb", "-c", str(deb)], capture_output=True, text=True).stdout
+            sizes = [int(l.split()[2]) for l in listing.splitlines() if l.startswith("-")]
+            out.update(unpacked_dir="deb contents", unpacked_mb=sum(sizes) / MB, unpacked_files=len(sizes))
+    out["artifacts"] = [{"file": f.name, "mb": f.stat().st_size / MB}
+                        for f in bundle.rglob("*") if f.suffix in (".AppImage", ".dmg", ".deb", ".rpm")]
+    return out
+
+
+def tests(cmd, runs=5, cwd=REPO):
     times, last = [], None
     for _ in range(runs):
-        last, dt = run(cmd)
+        last, dt = run(cmd, cwd=cwd)
         times.append(dt)
     text = last.stdout + last.stderr
-    count = re.search(r"#\s*tests\s+(\d+)", text)
+    node = re.search(r"#\s*tests\s+(\d+)", text)
+    cargo = [int(n) for n in re.findall(r"test result: \w+\. (\d+) passed", text)]
+    count = int(node.group(1)) if node else (sum(cargo) if cargo else None)
     return {"command": " ".join(cmd), "ok": last.returncode == 0,
-            "tests": int(count.group(1)) if count else None,
+            "tests": count,
             "wall_seconds_median": statistics.median(times), "runs": len(times)}
 
 
@@ -170,6 +235,16 @@ def main():
             out["build"] = electron_build()
         out["dependencies"] = npm_deps()  # after build so node_modules is fresh
         out["tests"] = tests(["npm", "test"])
+    elif args.impl == "tauri":
+        out["toolchain"] = {"rustc": run(["rustc", "--version"])[0].stdout.strip(),
+                            "cargo": run(["cargo", "--version"])[0].stdout.strip(),
+                            "tauri": run(["npx", "tauri", "--version"])[0].stdout.strip()}
+        out["loc_app"]["rust_inline_test_lines"] = rust_inline_test_lines()
+        if args.build:
+            out["build"] = tauri_build()
+        out["dependencies"] = cargo_deps()
+        run(["cargo", "test", "--release", "--no-run"], cwd=REPO / "src-tauri")
+        out["tests"] = tests(["cargo", "test", "--release"], cwd=REPO / "src-tauri")
 
     dest = HERE / "results" / f"{args.label}-static.json"
     dest.write_text(json.dumps(out, indent=2))

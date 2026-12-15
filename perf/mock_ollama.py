@@ -14,6 +14,16 @@ REPLY = json.dumps({
     "message": {"role": "assistant", "content": "What is the single most important goal for this project?"},
     "done": True,
 }).encode()
+# Requests with a JSON-schema `format` (action items, subtasks) get an array.
+JSON_REPLY = json.dumps({
+    "model": "mock",
+    "message": {"role": "assistant", "content": json.dumps([
+        {"text": "Sketch the data model", "hoursNeeded": 2},
+        {"text": "Build the recipe list view", "hoursNeeded": 4},
+        {"text": "Add search", "hoursNeeded": 3},
+    ])},
+    "done": True,
+}).encode()
 TAGS = json.dumps({"models": [{"name": "mock:latest"}]}).encode()
 
 
@@ -32,8 +42,12 @@ class Handler(BaseHTTPRequestHandler):
         self._send(TAGS)
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        self._send(REPLY)
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            wants_json = "format" in json.loads(body or b"{}")
+        except ValueError:
+            wants_json = False
+        self._send(JSON_REPLY if wants_json else REPLY)
 
     def log_message(self, *args):
         pass

@@ -329,6 +329,8 @@ def machine_info():
     except Exception:
         pass
     info["display"] = os.environ.get("DISPLAY")
+    # Runtime switches that change rendering (e.g. WEBKIT_DISABLE_COMPOSITING_MODE).
+    info["env_overrides"] = {k: v for k, v in os.environ.items() if k.startswith(("WEBKIT_", "GDK_", "LIBGL_"))}
     return info
 
 
