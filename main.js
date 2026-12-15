@@ -21,6 +21,23 @@ const safeLog = {
     }
 };
 
+// PERF HARNESS HOOK (see docs/migration/adr/0002-measurement-methodology.md).
+// Inert unless INKDRIFT_PERF_SCRIPT is set by perf/harness.py. It isolates
+// userData to a temp dir, injects a self-benchmark script into the renderer
+// and forwards its "INKDRIFT_PERF {...}" console lines to stdout.
+const PERF_SCRIPT = process.env.INKDRIFT_PERF_SCRIPT || null;
+function perfEmit(event, extra = {}) {
+    if (!PERF_SCRIPT) return;
+    try {
+        process.stdout.write(`INKDRIFT_PERF ${JSON.stringify({ event, t: Date.now(), ...extra })}\n`);
+    } catch {
+        // stdout closed; harness is gone
+    }
+}
+if (PERF_SCRIPT && process.env.INKDRIFT_USER_DATA) {
+    app.setPath('userData', process.env.INKDRIFT_USER_DATA);
+}
+
 // SECURITY: List of allowed URL protocols for external links
 const SAFE_PROTOCOLS = ['https:', 'http:', 'mailto:'];
 const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:', 'file:'];
@@ -964,6 +981,27 @@ function createWindow() {
 
     win.loadFile(path.join(__dirname, 'index.html'));
 
+    if (PERF_SCRIPT) {
+        win.webContents.on('console-message', (event) => {
+            const msg = event.message;
+            if (typeof msg === 'string' && msg.startsWith('INKDRIFT_PERF ')) {
+                try {
+                    process.stdout.write(msg + '\n');
+                } catch {
+                    // ignore
+                }
+                if (msg.includes('"event":"done"')) app.quit();
+            }
+        });
+        win.webContents.once('did-finish-load', () => {
+            perfEmit('did_finish_load');
+            const config = process.env.INKDRIFT_PERF_CONFIG || '{}';
+            const script = fs.readFileSync(PERF_SCRIPT, 'utf8');
+            win.webContents.executeJavaScript(`window.__PERF_CONFIG = ${config};\n${script}`)
+                .catch(err => perfEmit('error', { message: String(err) }));
+        });
+    }
+
     // SECURITY: Handle external links safely
     win.webContents.setWindowOpenHandler(({ url }) => {
         // Block dangerous protocols
@@ -999,6 +1037,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+    perfEmit('app_ready');
     // NOTE: Claude client and API key migration are now lazy-loaded
     // This prevents the macOS Keychain permission popup from appearing on startup
     // for users who don't use Claude features. Access happens only when:

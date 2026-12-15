@@ -2071,6 +2071,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Initial render
     render();
+    // Startup marker read by the perf harness (perf/selfbench.js); harmless otherwise.
+    window.__inkdriftReady = performance.timeOrigin + performance.now();
 
     // Theme toggle
     document.getElementById('themeToggle').addEventListener('click', toggleTheme);

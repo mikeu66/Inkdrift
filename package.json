@@ -28,6 +28,10 @@
   "build": {
     "appId": "com.inkdrift.app",
     "productName": "InkDrift",
+    "files": [
+      "**/*",
+      "!perf{,/**}"
+    ],
     "mac": {
       "category": "public.app-category.productivity",
       "target": {
