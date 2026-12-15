@@ -19,3 +19,4 @@ logo-original.png
 
 # Perf harness venv
 .perf-venv/
+__pycache__/
