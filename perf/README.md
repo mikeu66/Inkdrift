@@ -5,7 +5,7 @@ Reproducible size, memory, CPU, startup and latency measurements for the Electro
 ## Run it
 
 ```bash
-perf/run_macos.sh            # on a Mac: build, measure, write perf/results/macos-electron.*
+perf/run_macos.sh both       # on a Mac: build, measure, write perf/results/macos-{electron,tauri}.*
 perf/run_linux.sh            # on Linux (needs xvfb-run): perf/results/linux-electron.*
 ```
 

@@ -82,9 +82,39 @@ classify.root = None
 def tree(root_pid):
     try:
         root = psutil.Process(root_pid)
-        return [root] + root.children(recursive=True)
+        procs = [root] + root.children(recursive=True)
     except psutil.NoSuchProcess:
         return []
+    return procs + webkit_xpc_processes(root)
+
+
+def webkit_xpc_processes(root):
+    """macOS only: WKWebView's helpers are XPC services started by launchd, not
+    children of the app, so a process-tree walk misses them. Count every
+    com.apple.WebKit.* process that started after the app did and was not
+    already running (close Safari and other WebKit apps for a clean run)."""
+    if sys.platform != "darwin":
+        return []
+    try:
+        started = root.create_time()
+    except psutil.NoSuchProcess:
+        return []
+    found = []
+    for p in psutil.process_iter(["name", "create_time"]):
+        name = p.info["name"] or ""
+        if (name.startswith("com.apple.WebKit.") and p.pid not in webkit_xpc_processes.preexisting
+                and (p.info["create_time"] or 0) >= started - 0.5):
+            found.append(p)
+    return found
+
+
+webkit_xpc_processes.preexisting = set()
+
+
+def snapshot_preexisting_webkit():
+    if sys.platform == "darwin":
+        webkit_xpc_processes.preexisting = {
+            p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").startswith("com.apple.WebKit.")}
 
 
 def footprint_mb(pid):
@@ -190,6 +220,7 @@ def launch(args, n_todos, config, ai):
                INKDRIFT_PERF_CONFIG=json.dumps(config))
     env.pop("ANTHROPIC_API_KEY", None)
 
+    snapshot_preexisting_webkit()
     t_spawn = time.time() * 1000
     proc = subprocess.Popen([args.cmd, *args.arg], env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, start_new_session=True)
