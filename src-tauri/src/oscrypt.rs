@@ -63,13 +63,19 @@ mod tests {
     #[test]
     fn decrypts_a_real_electron_value() {
         let blob = b64(ELECTRON_LINUX_V10.trim());
-        assert_eq!(decrypt(&blob, LINUX_V10_PASSWORD, LINUX_ITERATIONS).unwrap(), "sk-ant-api03-TEST-vector-0123456789");
+        assert_eq!(
+            decrypt(&blob, LINUX_V10_PASSWORD, LINUX_ITERATIONS).unwrap(),
+            "sk-ant-api03-TEST-vector-0123456789"
+        );
     }
 
     #[test]
     fn decrypts_mac_parameters() {
         let blob = b64(OPENSSL_MAC_V10.trim());
-        assert_eq!(decrypt(&blob, b"test-keychain-password", MAC_ITERATIONS).unwrap(), "sk-ant-api03-TEST-vector-0123456789");
+        assert_eq!(
+            decrypt(&blob, b"test-keychain-password", MAC_ITERATIONS).unwrap(),
+            "sk-ant-api03-TEST-vector-0123456789"
+        );
     }
 
     #[test]
@@ -80,6 +86,9 @@ mod tests {
 
     #[test]
     fn rejects_unknown_format() {
-        assert_eq!(decrypt(b"plain", b"x", 1).unwrap_err(), "not an OSCrypt v10/v11 value");
+        assert_eq!(
+            decrypt(b"plain", b"x", 1).unwrap_err(),
+            "not an OSCrypt v10/v11 value"
+        );
     }
 }

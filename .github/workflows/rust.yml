@@ -1,0 +1,58 @@
+name: Rust (Tauri)
+
+on:
+  push:
+    branches: [main, rust-rewrite]
+  pull_request:
+    branches: [main]
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: System libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev xvfb
+      - run: npm ci
+      - name: Format and lint
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+      - name: Rust unit tests
+        working-directory: src-tauri
+        run: cargo test
+      - name: Differential test (JS validator vs Rust port)
+        run: python3 scripts/parity/differential.py 5000 "$GITHUB_RUN_NUMBER"
+      - name: Build Tauri app
+        run: npx tauri build --no-bundle
+      - name: End-to-end UI checks (Electron and Tauri)
+        run: |
+          xvfb-run -a python3 scripts/parity/e2e.py --cmd node_modules/electron/dist/electron --arg=--no-sandbox --arg=.
+          xvfb-run -a python3 scripts/parity/e2e.py --cmd src-tauri/target/release/inkdrift
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Stage UI (needed by the Tauri build script)
+        run: npm ci && node scripts/stage-ui.js
+      - name: Rust unit tests (macOS code paths)
+        working-directory: src-tauri
+        run: cargo test

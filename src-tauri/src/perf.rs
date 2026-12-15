@@ -5,6 +5,7 @@
 //! - prints `INKDRIFT_PERF {json}` event lines to stdout,
 //! - injects perf/selfbench.js once the page has loaded, with a console.log
 //!   wrapper that forwards the script's own event lines to `perf_emit`.
+//!
 //! See docs/migration/adr/0002-measurement-methodology.md.
 
 use std::path::PathBuf;
@@ -27,7 +28,10 @@ pub fn user_data_override() -> Option<PathBuf> {
 }
 
 fn now_ms() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
 }
 
 pub fn emit(event: &str) {

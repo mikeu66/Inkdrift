@@ -20,13 +20,16 @@ pub struct Storage {
 impl Storage {
     pub fn new(config_dir: &Path) -> Self {
         // The perf harness points the app at a throwaway directory.
-        let dir = crate::perf::user_data_override().unwrap_or_else(|| config_dir.join(ELECTRON_APP_NAME));
+        let dir =
+            crate::perf::user_data_override().unwrap_or_else(|| config_dir.join(ELECTRON_APP_NAME));
         Self { dir }
     }
 
     #[cfg(test)]
     pub fn at(dir: &Path) -> Self {
-        Self { dir: dir.to_path_buf() }
+        Self {
+            dir: dir.to_path_buf(),
+        }
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -92,7 +95,11 @@ impl Storage {
         let mut safe = settings.clone();
         safe.remove("anthropicApiKey");
         self.ensure_dir().is_ok()
-            && fs::write(self.path("settings.json"), Self::to_js_json(&Value::Object(safe))).is_ok()
+            && fs::write(
+                self.path("settings.json"),
+                Self::to_js_json(&Value::Object(safe)),
+            )
+            .is_ok()
     }
 
     pub fn write_raw(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
@@ -126,10 +133,18 @@ pub fn js_number(f: f64) -> String {
     } else {
         let e = n - 1;
         let sign = if e < 0 { '-' } else { '+' };
-        let m = if k == 1 { digits.clone() } else { format!("{}.{}", &digits[..1], &digits[1..]) };
+        let m = if k == 1 {
+            digits.clone()
+        } else {
+            format!("{}.{}", &digits[..1], &digits[1..])
+        };
         format!("{m}e{sign}{}", e.abs())
     };
-    if f < 0.0 { format!("-{body}") } else { body }
+    if f < 0.0 {
+        format!("-{body}")
+    } else {
+        body
+    }
 }
 
 /// serde_json's pretty printer (2-space indent, like JSON.stringify's `2`)
@@ -143,8 +158,18 @@ impl JsFormatter {
     }
 }
 
+impl Default for JsFormatter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl serde_json::ser::Formatter for JsFormatter {
-    fn write_f64<W: ?Sized + std::io::Write>(&mut self, w: &mut W, value: f64) -> std::io::Result<()> {
+    fn write_f64<W: ?Sized + std::io::Write>(
+        &mut self,
+        w: &mut W,
+        value: f64,
+    ) -> std::io::Result<()> {
         w.write_all(js_number(value).as_bytes())
     }
     fn begin_array<W: ?Sized + std::io::Write>(&mut self, w: &mut W) -> std::io::Result<()> {
@@ -153,7 +178,11 @@ impl serde_json::ser::Formatter for JsFormatter {
     fn end_array<W: ?Sized + std::io::Write>(&mut self, w: &mut W) -> std::io::Result<()> {
         self.0.end_array(w)
     }
-    fn begin_array_value<W: ?Sized + std::io::Write>(&mut self, w: &mut W, first: bool) -> std::io::Result<()> {
+    fn begin_array_value<W: ?Sized + std::io::Write>(
+        &mut self,
+        w: &mut W,
+        first: bool,
+    ) -> std::io::Result<()> {
         self.0.begin_array_value(w, first)
     }
     fn end_array_value<W: ?Sized + std::io::Write>(&mut self, w: &mut W) -> std::io::Result<()> {
@@ -165,7 +194,11 @@ impl serde_json::ser::Formatter for JsFormatter {
     fn end_object<W: ?Sized + std::io::Write>(&mut self, w: &mut W) -> std::io::Result<()> {
         self.0.end_object(w)
     }
-    fn begin_object_key<W: ?Sized + std::io::Write>(&mut self, w: &mut W, first: bool) -> std::io::Result<()> {
+    fn begin_object_key<W: ?Sized + std::io::Write>(
+        &mut self,
+        w: &mut W,
+        first: bool,
+    ) -> std::io::Result<()> {
         self.0.begin_object_key(w, first)
     }
     fn begin_object_value<W: ?Sized + std::io::Write>(&mut self, w: &mut W) -> std::io::Result<()> {
@@ -194,7 +227,9 @@ mod tests {
     fn invalid_todos_are_never_written() {
         let dir = tempfile::tempdir().unwrap();
         let s = Storage::at(dir.path());
-        assert!(s.save_todos(&json!([{ "text": "" , "completed": false }])).is_err());
+        assert!(s
+            .save_todos(&json!([{ "text": "" , "completed": false }]))
+            .is_err());
         assert!(!s.path("todos.json").exists());
     }
 
@@ -204,7 +239,11 @@ mod tests {
         let s = Storage::at(dir.path());
         fs::write(s.path("todos.json"), "{not json").unwrap();
         assert_eq!(s.load_todos(), json!([]));
-        fs::write(s.path("todos.json"), r#"[{"text":"a","completed":false,"evil":1}]"#).unwrap();
+        fs::write(
+            s.path("todos.json"),
+            r#"[{"text":"a","completed":false,"evil":1}]"#,
+        )
+        .unwrap();
         assert_eq!(s.load_todos(), json!([]));
     }
 
@@ -222,10 +261,22 @@ mod tests {
     fn numbers_format_like_javascript() {
         // Expected values from node: String(x)
         let cases = [
-            (-0.0, "0"), (2.0, "2"), (1.5, "1.5"), (0.1, "0.1"), (1e21, "1e+21"), (1e20, "100000000000000000000"),
-            (123456.789, "123456.789"), (1e-6, "0.000001"), (1e-7, "1e-7"), (1.5e-7, "1.5e-7"), (1e300, "1e+300"),
-            (-2.5e-10, "-2.5e-10"), (5e-324, "5e-324"), (1.7976931348623157e308, "1.7976931348623157e+308"),
-            (0.000123, "0.000123"), (-42.0, "-42"),
+            (-0.0, "0"),
+            (2.0, "2"),
+            (1.5, "1.5"),
+            (0.1, "0.1"),
+            (1e21, "1e+21"),
+            (1e20, "100000000000000000000"),
+            (123456.789, "123456.789"),
+            (1e-6, "0.000001"),
+            (1e-7, "1e-7"),
+            (1.5e-7, "1.5e-7"),
+            (1e300, "1e+300"),
+            (-2.5e-10, "-2.5e-10"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (0.000123, "0.000123"),
+            (-42.0, "-42"),
         ];
         for (f, expected) in cases {
             assert_eq!(js_number(f), expected, "for {f:e}");

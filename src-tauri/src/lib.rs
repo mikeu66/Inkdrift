@@ -52,16 +52,28 @@ impl AppState {
     /// main.js `getAiProviderSettings`.
     fn ai_settings(&self) -> AiSettings {
         let s = self.storage.load_settings();
-        let text = |k: &str| s.get(k).and_then(Value::as_str).filter(|v| !v.is_empty()).map(String::from);
+        let text = |k: &str| {
+            s.get(k)
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty())
+                .map(String::from)
+        };
         AiSettings {
-            provider: if s.get("aiProvider").and_then(Value::as_str) == Some("ollama") { "ollama" } else { "anthropic" },
-            ollama_base_url: text("ollamaBaseUrl").unwrap_or_else(|| ai::DEFAULT_OLLAMA_BASE_URL.into()),
+            provider: if s.get("aiProvider").and_then(Value::as_str) == Some("ollama") {
+                "ollama"
+            } else {
+                "anthropic"
+            },
+            ollama_base_url: text("ollamaBaseUrl")
+                .unwrap_or_else(|| ai::DEFAULT_OLLAMA_BASE_URL.into()),
             ollama_model: text("ollamaModel").unwrap_or_default(),
         }
     }
 
     fn env_key() -> Option<String> {
-        std::env::var("ANTHROPIC_API_KEY").ok().filter(|k| !k.is_empty())
+        std::env::var("ANTHROPIC_API_KEY")
+            .ok()
+            .filter(|k| !k.is_empty())
     }
 
     /// main.js `initializeClaudeClient`.
@@ -123,7 +135,10 @@ fn save_todos(state: State<'_, AppState>, todos: Value) -> Result<Value, String>
     if js_len(&todos.to_string()) > 10 * 1024 * 1024 {
         return Err("Todos data too large (max 10MB)".into());
     }
-    state.storage.save_todos(&todos).map(|_| json!({ "success": true }))
+    state
+        .storage
+        .save_todos(&todos)
+        .map(|_| json!({ "success": true }))
 }
 
 #[tauri::command]
@@ -167,15 +182,25 @@ fn parse_import(text: &str) -> Result<Value, (String, &'static str)> {
     let data: Value = serde_json::from_str(text).map_err(|e| (e.to_string(), "INVALID_JSON"))?;
     let todos = if data.is_array() {
         data.clone()
-    } else if data.get("version").is_some_and(|v| !v.is_null() && v != &json!("") && v != &json!(false))
+    } else if data
+        .get("version")
+        .is_some_and(|v| !v.is_null() && v != &json!("") && v != &json!(false))
         && data.get("todos").is_some_and(Value::is_array)
     {
         data["todos"].clone()
     } else {
-        return Err(("Invalid file format: expected todo array or export metadata object".into(), "VALIDATION_ERROR"));
+        return Err((
+            "Invalid file format: expected todo array or export metadata object".into(),
+            "VALIDATION_ERROR",
+        ));
     };
     validate_todos(&todos).map_err(|e| (e, "VALIDATION_ERROR"))?;
-    let or_null = |k: &str| data.get(k).filter(|v| !v.is_null() && *v != &json!("")).cloned().unwrap_or(Value::Null);
+    let or_null = |k: &str| {
+        data.get(k)
+            .filter(|v| !v.is_null() && *v != &json!(""))
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
     Ok(json!({
         "success": true,
         "count": todos.as_array().map_or(0, Vec::len),
@@ -201,19 +226,30 @@ async fn import_todos(app: AppHandle) -> Value {
         return json!({ "success": false, "cancelled": true });
     };
     let result = (|| {
-        let size = std::fs::metadata(&path).map_err(|e| (e.to_string(), "VALIDATION_ERROR"))?.len();
+        let size = std::fs::metadata(&path)
+            .map_err(|e| (e.to_string(), "VALIDATION_ERROR"))?
+            .len();
         if size > MAX_FILE_BYTES {
             return Err(("File too large (max 10MB)".to_string(), "VALIDATION_ERROR"));
         }
-        let text = std::fs::read_to_string(&path).map_err(|e| (e.to_string(), "VALIDATION_ERROR"))?;
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| (e.to_string(), "VALIDATION_ERROR"))?;
         parse_import(&text)
     })();
-    result.unwrap_or_else(|(error, kind)| json!({ "success": false, "error": error, "errorType": kind }))
+    result.unwrap_or_else(
+        |(error, kind)| json!({ "success": false, "error": error, "errorType": kind }),
+    )
 }
 
 #[tauri::command]
-async fn save_brainstorm_file(app: AppHandle, content: String, suggested_filename: Option<String>) -> Value {
-    let name = suggested_filename.filter(|s| !s.is_empty()).unwrap_or_else(|| format!("project-plan-{}.md", today_utc()));
+async fn save_brainstorm_file(
+    app: AppHandle,
+    content: String,
+    suggested_filename: Option<String>,
+) -> Value {
+    let name = suggested_filename
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| format!("project-plan-{}.md", today_utc()));
     let picked = app
         .dialog()
         .file()
@@ -332,7 +368,9 @@ fn save_ai_settings(state: State<'_, AppState>, ai_settings: Value) -> Value {
         let mut settings = state.storage.load_settings();
         if let Some(p) = input.get("provider") {
             match p.as_str() {
-                Some(p @ ("anthropic" | "ollama")) => settings.insert("aiProvider".into(), json!(p)),
+                Some(p @ ("anthropic" | "ollama")) => {
+                    settings.insert("aiProvider".into(), json!(p))
+                }
                 _ => return Err("Invalid provider".into()),
             };
         }
@@ -342,7 +380,9 @@ fn save_ai_settings(state: State<'_, AppState>, ai_settings: Value) -> Value {
         }
         if let Some(model) = input.get("ollamaModel") {
             match model.as_str() {
-                Some(m) if js_len(m) <= 200 => settings.insert("ollamaModel".into(), json!(m.trim())),
+                Some(m) if js_len(m) <= 200 => {
+                    settings.insert("ollamaModel".into(), json!(m.trim()))
+                }
                 _ => return Err("Invalid model name".into()),
             };
         }
@@ -373,9 +413,20 @@ async fn list_ollama_models(state: State<'_, AppState>, base_url: String) -> Res
 }
 
 #[tauri::command]
-async fn test_ollama_connection(state: State<'_, AppState>, params: Value) -> Result<Value, String> {
-    let base_url = params.get("baseUrl").and_then(Value::as_str).unwrap_or("").to_string();
-    let model = params.get("model").and_then(Value::as_str).unwrap_or("").to_string();
+async fn test_ollama_connection(
+    state: State<'_, AppState>,
+    params: Value,
+) -> Result<Value, String> {
+    let base_url = params
+        .get("baseUrl")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let model = params
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let result = match ai::validate_ollama_base_url(&base_url) {
         Ok(url) => ai::fetch_ollama_models(&state.http, &url)
             .await
@@ -440,7 +491,9 @@ fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     if !matches!(parsed.scheme(), "https" | "http" | "mailto") {
         return Err(format!("Blocked URL protocol: {}:", parsed.scheme()));
     }
-    app.opener().open_url(parsed.as_str(), None::<&str>).map_err(|e| e.to_string())
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -528,7 +581,10 @@ mod tests {
         let legacy = parse_import(r#"[{"text":"a","completed":false}]"#).unwrap();
         assert_eq!(legacy["count"], 1);
         assert_eq!(legacy["metadata"]["version"], "legacy");
-        let wrapped = parse_import(r#"{"version":"1.0.0","exportDate":"2026-01-01T00:00:00.000Z","todos":[]}"#).unwrap();
+        let wrapped = parse_import(
+            r#"{"version":"1.0.0","exportDate":"2026-01-01T00:00:00.000Z","todos":[]}"#,
+        )
+        .unwrap();
         assert_eq!(wrapped["metadata"]["version"], "1.0.0");
         assert_eq!(wrapped["metadata"]["appVersion"], Value::Null);
     }
@@ -536,15 +592,29 @@ mod tests {
     #[test]
     fn import_reports_error_types() {
         assert_eq!(parse_import("{oops").unwrap_err().1, "INVALID_JSON");
-        assert_eq!(parse_import(r#"{"todos":[]}"#).unwrap_err().1, "VALIDATION_ERROR");
-        assert_eq!(parse_import(r#"[{"text":"","completed":false}]"#).unwrap_err().1, "VALIDATION_ERROR");
+        assert_eq!(
+            parse_import(r#"{"todos":[]}"#).unwrap_err().1,
+            "VALIDATION_ERROR"
+        );
+        assert_eq!(
+            parse_import(r#"[{"text":"","completed":false}]"#)
+                .unwrap_err()
+                .1,
+            "VALIDATION_ERROR"
+        );
     }
 
     #[test]
     fn navigation_is_limited_to_the_app() {
-        assert!(is_app_url(&url::Url::parse("tauri://localhost/index.html").unwrap()));
-        assert!(is_app_url(&url::Url::parse("http://tauri.localhost/index.html").unwrap()));
-        assert!(!is_app_url(&url::Url::parse("https://evil.example/").unwrap()));
+        assert!(is_app_url(
+            &url::Url::parse("tauri://localhost/index.html").unwrap()
+        ));
+        assert!(is_app_url(
+            &url::Url::parse("http://tauri.localhost/index.html").unwrap()
+        ));
+        assert!(!is_app_url(
+            &url::Url::parse("https://evil.example/").unwrap()
+        ));
         assert!(!is_app_url(&url::Url::parse("file:///etc/passwd").unwrap()));
     }
 }

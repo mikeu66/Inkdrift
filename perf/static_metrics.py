@@ -174,9 +174,11 @@ def tauri_build():
     out["package_ok"] = p.returncode == 0
     if p.returncode:
         out["package_log_tail"] = (p.stdout + p.stderr)[-3000:]
-    # Incremental: touch one source file and rebuild the binary only.
+    # Incremental: touch one source file and rebuild the binary only. Through
+    # the CLI, which builds with `tauri/custom-protocol`; a plain cargo build
+    # would overwrite the measured binary with a differently configured one.
     (cwd / "src" / "lib.rs").touch()
-    _, out["incremental_build_seconds"] = run(["cargo", "build", "--release"], cwd=cwd)
+    _, out["incremental_build_seconds"] = run(["npx", "tauri", "build", "--no-bundle"], env=env)
     release = cwd / "target" / "release"
     exe = release / ("inkdrift.exe" if sys.platform == "win32" else "inkdrift")
     out["binary_mb"] = exe.stat().st_size / MB

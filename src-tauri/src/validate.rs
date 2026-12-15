@@ -8,11 +8,30 @@
 
 use serde_json::Value;
 
-pub const STAGES: [&str; 6] = ["brainstorm", "planning", "development", "refinement", "testing", "done"];
+pub const STAGES: [&str; 6] = [
+    "brainstorm",
+    "planning",
+    "development",
+    "refinement",
+    "testing",
+    "done",
+];
 const PRIORITIES: [&str; 3] = ["high", "medium", "low"];
 const ALLOWED_KEYS: [&str; 14] = [
-    "id", "text", "completed", "notes", "priority", "inProgress", "createdAt", "subtasks", "stage",
-    "deletedAt", "order", "brainstormResult", "actionItems", "manualActionItems",
+    "id",
+    "text",
+    "completed",
+    "notes",
+    "priority",
+    "inProgress",
+    "createdAt",
+    "subtasks",
+    "stage",
+    "deletedAt",
+    "order",
+    "brainstormResult",
+    "actionItems",
+    "manualActionItems",
 ];
 pub const MAX_TODOS: usize = 10_000;
 
@@ -45,7 +64,9 @@ fn finite_number(v: &Value) -> Option<f64> {
 }
 
 pub fn validate_todos(todos: &Value) -> Result<(), String> {
-    let todos = todos.as_array().ok_or("Invalid data: todos must be an array")?;
+    let todos = todos
+        .as_array()
+        .ok_or("Invalid data: todos must be an array")?;
     if todos.len() > MAX_TODOS {
         return Err(format!("Too many todos (max {MAX_TODOS})"));
     }
@@ -82,7 +103,9 @@ fn validate_todo(index: usize, todo: &Value) -> Result<(), String> {
     // `todo.notes && typeof todo.notes !== 'string'`: falsy notes are skipped.
     if truthy(t.get("notes")) {
         match t.get("notes") {
-            Some(Value::String(s)) if js_len(s) > 50_000 => return err("notes too long (max 50000 chars)"),
+            Some(Value::String(s)) if js_len(s) > 50_000 => {
+                return err("notes too long (max 50000 chars)")
+            }
             Some(Value::String(_)) => {}
             _ => return err("notes must be a string"),
         }
@@ -92,7 +115,10 @@ fn validate_todo(index: usize, todo: &Value) -> Result<(), String> {
     // A present `null` is NOT undefined, so it fails these type checks.
     if let Some(p) = t.get("priority") {
         if !p.as_str().is_some_and(|p| PRIORITIES.contains(&p)) {
-            return err(&format!("priority must be one of: {}", PRIORITIES.join(", ")));
+            return err(&format!(
+                "priority must be one of: {}",
+                PRIORITIES.join(", ")
+            ));
         }
     }
     if let Some(v) = t.get("inProgress") {
@@ -155,10 +181,14 @@ fn validate_todo(index: usize, todo: &Value) -> Result<(), String> {
 
 fn validate_action_items(index: usize, v: &Value) -> Result<(), String> {
     let Some(items) = v.as_array() else {
-        return Err(format!("Invalid todo at index {index}: actionItems must be an array"));
+        return Err(format!(
+            "Invalid todo at index {index}: actionItems must be an array"
+        ));
     };
     if items.len() > 1000 {
-        return Err(format!("Invalid todo at index {index}: too many action items (max 1000)"));
+        return Err(format!(
+            "Invalid todo at index {index}: too many action items (max 1000)"
+        ));
     }
     for (item_index, item) in items.iter().enumerate() {
         let prefix = format!("Invalid todo at index {index}, action item {item_index}");
@@ -195,7 +225,6 @@ fn validate_action_items(index: usize, v: &Value) -> Result<(), String> {
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests {
     //! The first 12 tests are 1:1 ports of test/validate-todos.test.js.
@@ -213,7 +242,10 @@ mod tests {
 
     fn rejects(todos: Value, pattern: &str) {
         let err = validate_todos(&todos).expect_err("expected rejection");
-        assert!(err.contains(pattern), "error {err:?} does not contain {pattern:?}");
+        assert!(
+            err.contains(pattern),
+            "error {err:?} does not contain {pattern:?}"
+        );
     }
 
     #[test]
@@ -240,7 +272,10 @@ mod tests {
 
     #[test]
     fn rejects_more_than_10000_todos() {
-        rejects(Value::Array(vec![make_todo(json!({})); 10_001]), "Too many todos");
+        rejects(
+            Value::Array(vec![make_todo(json!({})); 10_001]),
+            "Too many todos",
+        );
     }
 
     #[test]
@@ -250,50 +285,87 @@ mod tests {
 
     #[test]
     fn rejects_empty_text() {
-        rejects(json!([make_todo(json!({ "text": "   " }))]), "text cannot be empty");
+        rejects(
+            json!([make_todo(json!({ "text": "   " }))]),
+            "text cannot be empty",
+        );
     }
 
     #[test]
     fn rejects_text_over_10000_chars() {
-        rejects(json!([make_todo(json!({ "text": "x".repeat(10_001) }))]), "text too long");
+        rejects(
+            json!([make_todo(json!({ "text": "x".repeat(10_001) }))]),
+            "text too long",
+        );
     }
 
     #[test]
     fn rejects_non_boolean_completed() {
-        rejects(json!([make_todo(json!({ "completed": "yes" }))]), "completed must be a boolean");
+        rejects(
+            json!([make_todo(json!({ "completed": "yes" }))]),
+            "completed must be a boolean",
+        );
     }
 
     #[test]
     fn rejects_invalid_priority() {
-        rejects(json!([make_todo(json!({ "priority": "urgent" }))]), "priority must be one of");
+        rejects(
+            json!([make_todo(json!({ "priority": "urgent" }))]),
+            "priority must be one of",
+        );
     }
 
     #[test]
     fn rejects_invalid_stage() {
-        rejects(json!([make_todo(json!({ "stage": "shipping" }))]), "stage must be one of");
+        rejects(
+            json!([make_todo(json!({ "stage": "shipping" }))]),
+            "stage must be one of",
+        );
     }
 
     #[test]
     fn rejects_invalid_created_at() {
-        rejects(json!([make_todo(json!({ "createdAt": "yesterday" }))]), "createdAt must be a valid timestamp");
-        rejects(json!([make_todo(json!({ "createdAt": -5 }))]), "createdAt must be a valid timestamp");
+        rejects(
+            json!([make_todo(json!({ "createdAt": "yesterday" }))]),
+            "createdAt must be a valid timestamp",
+        );
+        rejects(
+            json!([make_todo(json!({ "createdAt": -5 }))]),
+            "createdAt must be a valid timestamp",
+        );
     }
 
     #[test]
     fn rejects_unexpected_properties() {
-        rejects(json!([make_todo(json!({ "constructor": {} }))]), "unexpected property");
-        rejects(json!([make_todo(json!({ "evil": true }))]), "unexpected property 'evil'");
+        rejects(
+            json!([make_todo(json!({ "constructor": {} }))]),
+            "unexpected property",
+        );
+        rejects(
+            json!([make_todo(json!({ "evil": true }))]),
+            "unexpected property 'evil'",
+        );
     }
 
     #[test]
     fn rejects_action_item_children_over_the_limit() {
         let children = vec![json!({ "text": "c" }); 51];
-        rejects(json!([make_todo(json!({ "actionItems": [{ "text": "step", "children": children }] }))]), "too many children");
+        rejects(
+            json!([make_todo(
+                json!({ "actionItems": [{ "text": "step", "children": children }] })
+            )]),
+            "too many children",
+        );
     }
 
     #[test]
     fn rejects_action_item_child_without_text() {
-        rejects(json!([make_todo(json!({ "actionItems": [{ "text": "step", "children": [{}] }] }))]), "text must be a string");
+        rejects(
+            json!([make_todo(
+                json!({ "actionItems": [{ "text": "step", "children": [{}] }] })
+            )]),
+            "text must be a string",
+        );
     }
 
     // ---- JavaScript-semantics parity ----
@@ -301,7 +373,10 @@ mod tests {
     #[test]
     fn exact_error_message_matches_js() {
         assert_eq!(
-            validate_todos(&json!([make_todo(json!({})), make_todo(json!({ "priority": "urgent" }))])),
+            validate_todos(&json!([
+                make_todo(json!({})),
+                make_todo(json!({ "priority": "urgent" }))
+            ])),
             Err("Invalid todo at index 1: priority must be one of: high, medium, low".into())
         );
     }
@@ -309,44 +384,80 @@ mod tests {
     #[test]
     fn lengths_are_utf16_code_units() {
         // 5,000 emoji = 10,000 UTF-16 units (allowed) but 20,000 bytes.
-        assert_eq!(validate_todos(&json!([make_todo(json!({ "text": "😀".repeat(5_000) }))])), Ok(()));
-        rejects(json!([make_todo(json!({ "text": format!("{}x", "😀".repeat(5_000)) }))]), "text too long");
+        assert_eq!(
+            validate_todos(&json!([make_todo(json!({ "text": "😀".repeat(5_000) }))])),
+            Ok(())
+        );
+        rejects(
+            json!([make_todo(
+                json!({ "text": format!("{}x", "😀".repeat(5_000)) })
+            )]),
+            "text too long",
+        );
     }
 
     #[test]
     fn trim_treats_bom_as_whitespace_like_js() {
-        rejects(json!([make_todo(json!({ "text": "\u{feff} \u{3000}\n" }))]), "text cannot be empty");
+        rejects(
+            json!([make_todo(json!({ "text": "\u{feff} \u{3000}\n" }))]),
+            "text cannot be empty",
+        );
     }
 
     #[test]
     fn falsy_notes_are_not_type_checked() {
         for notes in [json!(""), json!(null), json!(0), json!(false)] {
-            assert_eq!(validate_todos(&json!([make_todo(json!({ "notes": notes }))])), Ok(()));
+            assert_eq!(
+                validate_todos(&json!([make_todo(json!({ "notes": notes }))])),
+                Ok(())
+            );
         }
-        rejects(json!([make_todo(json!({ "notes": 42 }))]), "notes must be a string");
+        rejects(
+            json!([make_todo(json!({ "notes": 42 }))]),
+            "notes must be a string",
+        );
     }
 
     #[test]
     fn null_is_not_undefined() {
-        rejects(json!([make_todo(json!({ "priority": null }))]), "priority must be one of");
-        rejects(json!([make_todo(json!({ "id": null }))]), "id must be a string");
-        assert_eq!(validate_todos(&json!([make_todo(json!({ "deletedAt": null }))])), Ok(()));
+        rejects(
+            json!([make_todo(json!({ "priority": null }))]),
+            "priority must be one of",
+        );
+        rejects(
+            json!([make_todo(json!({ "id": null }))]),
+            "id must be a string",
+        );
+        assert_eq!(
+            validate_todos(&json!([make_todo(json!({ "deletedAt": null }))])),
+            Ok(())
+        );
     }
 
     #[test]
     fn proto_key_is_rejected() {
-        let todo: Value = serde_json::from_str(r#"{"text":"a","completed":false,"__proto__":{"x":1}}"#).unwrap();
+        let todo: Value =
+            serde_json::from_str(r#"{"text":"a","completed":false,"__proto__":{"x":1}}"#).unwrap();
         rejects(Value::Array(vec![todo]), "unexpected property '__proto__'");
     }
 
     #[test]
     fn arrays_count_as_objects_like_js_typeof() {
-        rejects(json!([[]]), "Invalid todo at index 0: text must be a string");
-        rejects(json!([make_todo(json!({ "actionItems": [{ "children": [[1]] }] }))]), "child 0: text must be a string");
+        rejects(
+            json!([[]]),
+            "Invalid todo at index 0: text must be a string",
+        );
+        rejects(
+            json!([make_todo(json!({ "actionItems": [{ "children": [[1]] }] }))]),
+            "child 0: text must be a string",
+        );
     }
 
     #[test]
     fn non_object_action_items_skip_children_check_like_js() {
-        assert_eq!(validate_todos(&json!([make_todo(json!({ "actionItems": [1, "x"] }))])), Ok(()));
+        assert_eq!(
+            validate_todos(&json!([make_todo(json!({ "actionItems": [1, "x"] }))])),
+            Ok(())
+        );
     }
 }

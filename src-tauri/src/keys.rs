@@ -19,7 +19,11 @@ use crate::oscrypt;
 use crate::storage::Storage;
 
 // Tests use their own keychain entry so they can never touch a real key.
-const SERVICE: &str = if cfg!(test) { "com.inkdrift.app.test" } else { "com.inkdrift.app" };
+const SERVICE: &str = if cfg!(test) {
+    "com.inkdrift.app.test"
+} else {
+    "com.inkdrift.app"
+};
 const ACCOUNT: &str = "anthropic-api-key";
 const MARKER: &str = "api-key.keychain";
 const LEGACY_SECURE: &str = "secure-key.bin";
@@ -65,10 +69,18 @@ impl KeyStore {
         let in_keychain = Self::entry()
             .and_then(|e| e.set_password(key).and_then(|_| e.get_password()))
             .is_ok_and(|read_back| read_back == key);
-        if in_keychain && self.storage.write_raw(MARKER, b"API key stored in the OS keychain\n").is_ok() {
+        if in_keychain
+            && self
+                .storage
+                .write_raw(MARKER, b"API key stored in the OS keychain\n")
+                .is_ok()
+        {
             let _ = fs::remove_file(self.storage.path(FALLBACK));
             let _ = fs::remove_file(self.storage.path(LEGACY_SECURE));
-            return SaveResult { saved: true, encrypted: true };
+            return SaveResult {
+                saved: true,
+                encrypted: true,
+            };
         }
         eprintln!("Secure storage not available, falling back to basic storage");
         let _ = fs::remove_file(self.storage.path(MARKER));
@@ -77,7 +89,10 @@ impl KeyStore {
         if saved {
             let _ = fs::remove_file(self.storage.path(LEGACY_SECURE));
         }
-        SaveResult { saved, encrypted: false }
+        SaveResult {
+            saved,
+            encrypted: false,
+        }
     }
 
     /// main.js `loadApiKeySecure`: keychain, then legacy import, then fallback.
@@ -94,7 +109,9 @@ impl KeyStore {
             }
         }
         let encoded = fs::read_to_string(self.storage.path(FALLBACK)).ok()?;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(encoded.trim()).ok()?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded.trim())
+            .ok()?;
         String::from_utf8(bytes).ok().filter(|k| !k.is_empty())
     }
 
@@ -120,7 +137,10 @@ impl KeyStore {
         };
         let result = self.save(&key);
         if result.saved {
-            eprintln!("Imported API key from the Electron app (keychain: {})", result.encrypted);
+            eprintln!(
+                "Imported API key from the Electron app (keychain: {})",
+                result.encrypted
+            );
         }
         Some(key)
     }
@@ -130,7 +150,8 @@ impl KeyStore {
 fn decrypt_legacy(blob: &[u8]) -> Result<String, String> {
     let mut last = String::from("no Electron Safe Storage item found in the Keychain");
     for (service, account) in LEGACY_KEYCHAIN_CANDIDATES {
-        let Ok(password) = keyring::Entry::new(service, account).and_then(|e| e.get_password()) else {
+        let Ok(password) = keyring::Entry::new(service, account).and_then(|e| e.get_password())
+        else {
             continue;
         };
         match oscrypt::decrypt(blob, password.as_bytes(), oscrypt::MAC_ITERATIONS) {
@@ -169,7 +190,10 @@ mod tests {
         // What main.js saveApiKeyFallback writes for "sk-ant-abc".
         fs::write(dir.path().join(FALLBACK), "c2stYW50LWFiYw==").unwrap();
         assert_eq!(ks.load().as_deref(), Some("sk-ant-abc"));
-        assert!(!ks.has_secure_key(), "fallback is not reported as secure, as in main.js");
+        assert!(
+            !ks.has_secure_key(),
+            "fallback is not reported as secure, as in main.js"
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -177,19 +201,35 @@ mod tests {
     fn legacy_linux_v10_file_is_imported() {
         let (dir, ks) = store();
         let b64 = include_str!("../tests/vectors/electron-linux-v10.b64").trim();
-        fs::write(dir.path().join(LEGACY_SECURE), base64::engine::general_purpose::STANDARD.decode(b64).unwrap()).unwrap();
+        fs::write(
+            dir.path().join(LEGACY_SECURE),
+            base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .unwrap(),
+        )
+        .unwrap();
         assert!(ks.has_secure_key());
-        assert_eq!(ks.load().as_deref(), Some("sk-ant-api03-TEST-vector-0123456789"));
+        assert_eq!(
+            ks.load().as_deref(),
+            Some("sk-ant-api03-TEST-vector-0123456789")
+        );
         // Saved again (keychain or fallback), so the legacy file is gone.
         assert!(!dir.path().join(LEGACY_SECURE).exists());
-        assert_eq!(ks.load().as_deref(), Some("sk-ant-api03-TEST-vector-0123456789"));
+        assert_eq!(
+            ks.load().as_deref(),
+            Some("sk-ant-api03-TEST-vector-0123456789")
+        );
         ks.remove();
     }
 
     #[test]
     fn undecryptable_legacy_file_is_left_alone() {
         let (dir, ks) = store();
-        fs::write(dir.path().join(LEGACY_SECURE), b"v10garbage-garbage-garbage!!").unwrap();
+        fs::write(
+            dir.path().join(LEGACY_SECURE),
+            b"v10garbage-garbage-garbage!!",
+        )
+        .unwrap();
         assert_eq!(ks.load(), None);
         assert!(dir.path().join(LEGACY_SECURE).exists());
     }

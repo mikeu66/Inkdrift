@@ -9,7 +9,9 @@ fn main() {
     for line in std::io::stdin().lock().lines() {
         let value: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
         let result = match inkdrift_lib::validate::validate_todos(&value) {
-            Ok(()) => serde_json::json!({ "ok": true, "saved": inkdrift_lib::storage::Storage::to_js_json(&value) }),
+            Ok(()) => {
+                serde_json::json!({ "ok": true, "saved": inkdrift_lib::storage::Storage::to_js_json(&value) })
+            }
             Err(e) => serde_json::json!({ "ok": false, "error": e }),
         };
         writeln!(out, "{result}").unwrap();

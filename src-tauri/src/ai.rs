@@ -37,8 +37,10 @@ fn unless_absent(v: Option<&Value>, fallback: Value) -> Value {
 fn role_and_content(messages: &[Value]) -> Vec<Value> {
     messages
         .iter()
-        .map(|m| json!({ "role": m.get("role").cloned().unwrap_or(Value::Null),
-                         "content": m.get("content").cloned().unwrap_or(Value::Null) }))
+        .map(|m| {
+            json!({ "role": m.get("role").cloned().unwrap_or(Value::Null),
+                         "content": m.get("content").cloned().unwrap_or(Value::Null) })
+        })
         .collect()
 }
 
@@ -68,7 +70,9 @@ impl From<reqwest::Error> for OllamaError {
 /// main.js `friendlyOllamaError`.
 pub fn friendly_ollama_error(e: &OllamaError, base_url: &str, model: &str) -> String {
     match e {
-        OllamaError::Timeout => "Ollama request timed out. The model may be too slow for this request.".into(),
+        OllamaError::Timeout => {
+            "Ollama request timed out. The model may be too slow for this request.".into()
+        }
         OllamaError::Connect => {
             format!("Cannot connect to Ollama at {base_url}. Is Ollama running? Start it with \"ollama serve\".")
         }
@@ -102,7 +106,11 @@ pub fn validate_ollama_base_url(url: &str) -> Result<String, String> {
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Err("Ollama URL must use http or https".into());
     }
-    Ok(format!("{}{}", parsed.origin().ascii_serialization(), parsed.path().trim_end_matches('/')))
+    Ok(format!(
+        "{}{}",
+        parsed.origin().ascii_serialization(),
+        parsed.path().trim_end_matches('/')
+    ))
 }
 
 pub async fn call_ollama(
@@ -141,7 +149,12 @@ pub async fn call_ollama(
         });
     }
 
-    let resp = http.post(format!("{base_url}/api/chat")).timeout(OLLAMA_GENERATE_TIMEOUT).json(&body).send().await?;
+    let resp = http
+        .post(format!("{base_url}/api/chat"))
+        .timeout(OLLAMA_GENERATE_TIMEOUT)
+        .json(&body)
+        .send()
+        .await?;
     let status = resp.status();
     if !status.is_success() {
         let detail = resp
@@ -150,8 +163,15 @@ pub async fn call_ollama(
             .ok()
             .and_then(|b| b.get("error").and_then(Value::as_str).map(String::from))
             .unwrap_or_default();
-        let message = if detail.is_empty() { format!("Ollama request failed (HTTP {})", status.as_u16()) } else { detail };
-        return Err(OllamaError::Http { status: status.as_u16(), message });
+        let message = if detail.is_empty() {
+            format!("Ollama request failed (HTTP {})", status.as_u16())
+        } else {
+            detail
+        };
+        return Err(OllamaError::Http {
+            status: status.as_u16(),
+            message,
+        });
     }
     let data: Value = resp.json().await?;
     match data.pointer("/message/content").and_then(Value::as_str) {
@@ -160,8 +180,15 @@ pub async fn call_ollama(
     }
 }
 
-pub async fn fetch_ollama_models(http: &reqwest::Client, base_url: &str) -> Result<Vec<Value>, OllamaError> {
-    let resp = http.get(format!("{base_url}/api/tags")).timeout(OLLAMA_TAGS_TIMEOUT).send().await?;
+pub async fn fetch_ollama_models(
+    http: &reqwest::Client,
+    base_url: &str,
+) -> Result<Vec<Value>, OllamaError> {
+    let resp = http
+        .get(format!("{base_url}/api/tags"))
+        .timeout(OLLAMA_TAGS_TIMEOUT)
+        .send()
+        .await?;
     let status = resp.status();
     if !status.is_success() {
         return Err(OllamaError::Http {
@@ -173,7 +200,12 @@ pub async fn fetch_ollama_models(http: &reqwest::Client, base_url: &str) -> Resu
     Ok(data
         .get("models")
         .and_then(Value::as_array)
-        .map(|models| models.iter().map(|m| m.get("name").cloned().unwrap_or(Value::Null)).collect())
+        .map(|models| {
+            models
+                .iter()
+                .map(|m| m.get("name").cloned().unwrap_or(Value::Null))
+                .collect()
+        })
         .unwrap_or_default())
 }
 
@@ -186,7 +218,9 @@ pub struct PingCache {
 impl PingCache {
     pub fn get(&self, base_url: &str) -> Option<bool> {
         match &self.entry {
-            Some((url, ok, at)) if url == base_url && at.elapsed() < Duration::from_secs(10) => Some(*ok),
+            Some((url, ok, at)) if url == base_url && at.elapsed() < Duration::from_secs(10) => {
+                Some(*ok)
+            }
             _ => None,
         }
     }
@@ -210,17 +244,26 @@ impl RateLimiter {
     const PER_HOUR: usize = 60;
 
     pub fn new() -> Self {
-        Self { calls: VecDeque::new() }
+        Self {
+            calls: VecDeque::new(),
+        }
     }
 
     fn prune(&mut self) {
-        while self.calls.front().is_some_and(|t| t.elapsed() >= Duration::from_secs(3600)) {
+        while self
+            .calls
+            .front()
+            .is_some_and(|t| t.elapsed() >= Duration::from_secs(3600))
+        {
             self.calls.pop_front();
         }
     }
 
     fn last_minute(&self) -> usize {
-        self.calls.iter().filter(|t| t.elapsed() < Duration::from_secs(60)).count()
+        self.calls
+            .iter()
+            .filter(|t| t.elapsed() < Duration::from_secs(60))
+            .count()
     }
 
     pub fn can_make_call(&mut self) -> bool {
@@ -234,7 +277,10 @@ impl RateLimiter {
 
     pub fn remaining(&mut self) -> (usize, usize) {
         self.prune();
-        (Self::PER_MINUTE.saturating_sub(self.last_minute()), Self::PER_HOUR.saturating_sub(self.calls.len()))
+        (
+            Self::PER_MINUTE.saturating_sub(self.last_minute()),
+            Self::PER_HOUR.saturating_sub(self.calls.len()),
+        )
     }
 }
 
@@ -261,20 +307,30 @@ fn retry_delay(headers: Option<&reqwest::header::HeaderMap>, attempt: u32) -> Du
         let ms = h
             .get("retry-after-ms")
             .and_then(|v| v.to_str().ok()?.parse::<f64>().ok())
-            .or_else(|| h.get("retry-after").and_then(|v| v.to_str().ok()?.parse::<f64>().ok().map(|s| s * 1000.0)));
+            .or_else(|| {
+                h.get("retry-after")
+                    .and_then(|v| v.to_str().ok()?.parse::<f64>().ok().map(|s| s * 1000.0))
+            });
         if let Some(ms) = ms.filter(|ms| *ms > 0.0 && *ms < 60_000.0) {
             return Duration::from_millis(ms as u64);
         }
     }
     let base = (0.5 * 2f64.powi(attempt as i32)).min(8.0);
     // Jitter without a RNG dependency: sub-second clock noise is plenty here.
-    let noise = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+    let noise = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
     let jitter = 1.0 - (noise % 1000) as f64 / 1000.0 * 0.25;
     Duration::from_secs_f64(base * jitter)
 }
 
 /// POST /v1/messages with the SDK's retry policy. Returns the parsed body.
-async fn messages_create(http: &reqwest::Client, api_key: &str, body: &Value) -> Result<Value, String> {
+async fn messages_create(
+    http: &reqwest::Client,
+    api_key: &str,
+    body: &Value,
+) -> Result<Value, String> {
     let mut attempt = 0;
     loop {
         let sent = http
@@ -305,7 +361,11 @@ async fn messages_create(http: &reqwest::Client, api_key: &str, body: &Value) ->
                     attempt += 1;
                     continue;
                 }
-                return Err(if e.is_timeout() { "Request timed out.".into() } else { "Connection error.".into() });
+                return Err(if e.is_timeout() {
+                    "Request timed out.".into()
+                } else {
+                    "Connection error.".into()
+                });
             }
         }
     }
@@ -330,7 +390,11 @@ pub async fn call_claude(
         body["system"] = json!(sp);
     }
     let resp = messages_create(http, api_key, &body).await?;
-    match resp.get("content").and_then(Value::as_array).and_then(|c| c.first()) {
+    match resp
+        .get("content")
+        .and_then(Value::as_array)
+        .and_then(|c| c.first())
+    {
         Some(first) => Ok(first.get("text").cloned().unwrap_or(Value::Null)),
         None => Err("Empty response from Claude API".into()),
     }
@@ -348,21 +412,49 @@ mod tests {
 
     #[test]
     fn base_url_normalisation_matches_js_url() {
-        assert_eq!(validate_ollama_base_url(" http://localhost:11434/ ").unwrap(), "http://localhost:11434");
-        assert_eq!(validate_ollama_base_url("http://LOCALHOST:80/api//").unwrap(), "http://localhost/api");
-        assert_eq!(validate_ollama_base_url("https://box.lan:443").unwrap(), "https://box.lan");
-        assert_eq!(validate_ollama_base_url("ftp://x").unwrap_err(), "Ollama URL must use http or https");
-        assert_eq!(validate_ollama_base_url("not a url").unwrap_err(), "Invalid Ollama URL");
-        assert_eq!(validate_ollama_base_url("  ").unwrap_err(), "Ollama URL is required");
+        assert_eq!(
+            validate_ollama_base_url(" http://localhost:11434/ ").unwrap(),
+            "http://localhost:11434"
+        );
+        assert_eq!(
+            validate_ollama_base_url("http://LOCALHOST:80/api//").unwrap(),
+            "http://localhost/api"
+        );
+        assert_eq!(
+            validate_ollama_base_url("https://box.lan:443").unwrap(),
+            "https://box.lan"
+        );
+        assert_eq!(
+            validate_ollama_base_url("ftp://x").unwrap_err(),
+            "Ollama URL must use http or https"
+        );
+        assert_eq!(
+            validate_ollama_base_url("not a url").unwrap_err(),
+            "Invalid Ollama URL"
+        );
+        assert_eq!(
+            validate_ollama_base_url("  ").unwrap_err(),
+            "Ollama URL is required"
+        );
     }
 
     #[test]
     fn friendly_errors_match_main_js() {
         let url = "http://localhost:11434";
-        assert!(friendly_ollama_error(&OllamaError::Connect, url, "m").starts_with("Cannot connect to Ollama at http://localhost:11434."));
-        let missing = OllamaError::Http { status: 500, message: "model 'llama9' not found, try pulling it first".into() };
-        assert_eq!(friendly_ollama_error(&missing, url, "llama9"), "Model \"llama9\" not found. Pull it with \"ollama pull llama9\".");
-        let other = OllamaError::Http { status: 500, message: "out of memory".into() };
+        assert!(friendly_ollama_error(&OllamaError::Connect, url, "m")
+            .starts_with("Cannot connect to Ollama at http://localhost:11434."));
+        let missing = OllamaError::Http {
+            status: 500,
+            message: "model 'llama9' not found, try pulling it first".into(),
+        };
+        assert_eq!(
+            friendly_ollama_error(&missing, url, "llama9"),
+            "Model \"llama9\" not found. Pull it with \"ollama pull llama9\"."
+        );
+        let other = OllamaError::Http {
+            status: 500,
+            message: "out of memory".into(),
+        };
         assert_eq!(friendly_ollama_error(&other, url, "m"), "out of memory");
     }
 
