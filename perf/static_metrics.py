@@ -197,7 +197,8 @@ def tauri_build():
             sizes = [int(l.split()[2]) for l in listing.splitlines() if l.startswith("-")]
             out.update(unpacked_dir="deb contents", unpacked_mb=sum(sizes) / MB, unpacked_files=len(sizes))
     out["artifacts"] = [{"file": f.name, "mb": f.stat().st_size / MB}
-                        for f in bundle.rglob("*") if f.suffix in (".AppImage", ".dmg", ".deb", ".rpm")]
+                        for f in bundle.rglob("*") if f.suffix in (".AppImage", ".dmg", ".deb", ".rpm")
+                        and not f.name.startswith("linuxdeploy")]  # Tauri's cached bundling tools
     return out
 
 

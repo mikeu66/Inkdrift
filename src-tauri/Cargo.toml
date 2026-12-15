@@ -30,7 +30,9 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # OSCrypt (Electron safeStorage) decryption for the one-time legacy key import.
 aes = "0.8"
-cbc = "0.1"
+# `alloc` for decrypt_padded_vec_mut. On Linux another crate enables it by
+# feature unification, which hid the missing feature until the macOS CI build.
+cbc = { version = "0.1", features = ["alloc"] }
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha1 = "0.10"
 

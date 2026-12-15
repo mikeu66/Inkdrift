@@ -17,7 +17,9 @@ type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const MAC_ITERATIONS: u32 = 1003;
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub const LINUX_ITERATIONS: u32 = 1;
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub const LINUX_V10_PASSWORD: &[u8] = b"peanuts";
 const SALT: &[u8] = b"saltysalt";
 const IV: [u8; 16] = [b' '; 16];
