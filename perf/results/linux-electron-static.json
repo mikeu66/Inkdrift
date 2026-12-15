@@ -1,0 +1,140 @@
+{
+  "impl": "electron",
+  "label": "linux-electron",
+  "date": "2026-12-15T01:02:41Z",
+  "machine": {
+    "platform": "linux",
+    "os": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "git_commit": "8c0bdb3",
+  "loc_app": {
+    "tool": "tokei",
+    "languages": {
+      "CSS": {
+        "code": 2543,
+        "comments": 162,
+        "blanks": 416,
+        "files": 1
+      },
+      "HTML": {
+        "code": 361,
+        "comments": 14,
+        "blanks": 25,
+        "files": 1
+      },
+      "JavaScript": {
+        "code": 2824,
+        "comments": 368,
+        "blanks": 542,
+        "files": 6
+      }
+    },
+    "total_code": 5728,
+    "total_lines": 7255
+  },
+  "loc_tests": {
+    "tool": "tokei",
+    "languages": {
+      "JavaScript": {
+        "code": 102,
+        "comments": 0,
+        "blanks": 23,
+        "files": 2
+      }
+    },
+    "total_code": 102,
+    "total_lines": 125
+  },
+  "toolchain": {
+    "node": "v22.23.5",
+    "npm": "10.9.9"
+  },
+  "build": {
+    "npm_ci_seconds": 4.392398391999905,
+    "npm_ci_ok": true,
+    "package_seconds": 13.02008313600004,
+    "package_ok": true,
+    "unpacked_dir": "linux-unpacked",
+    "unpacked_mb": 290.4227819442749,
+    "unpacked_files": 74,
+    "unpacked_biggest_files": [
+      {
+        "file": "inkdrift",
+        "mb": 190.69
+      },
+      {
+        "file": "LICENSES.chromium.html",
+        "mb": 14.4
+      },
+      {
+        "file": "icudtl.dat",
+        "mb": 9.98
+      },
+      {
+        "file": "resources/app.asar",
+        "mb": 7.17
+      },
+      {
+        "file": "resources.pak",
+        "mb": 6.19
+      },
+      {
+        "file": "libGLESv2.so",
+        "mb": 6.05
+      },
+      {
+        "file": "libvk_swiftshader.so",
+        "mb": 4.49
+      },
+      {
+        "file": "libffmpeg.so",
+        "mb": 2.56
+      },
+      {
+        "file": "libvulkan.so.1",
+        "mb": 2.27
+      },
+      {
+        "file": "locales/ml.pak",
+        "mb": 1.52
+      },
+      {
+        "file": "locales/ta.pak",
+        "mb": 1.51
+      },
+      {
+        "file": "chrome_crashpad_handler",
+        "mb": 1.47
+      }
+    ],
+    "app_asar_mb": 7.1719970703125,
+    "artifacts": [
+      {
+        "file": "InkDrift-1.0.0.AppImage",
+        "mb": 113.33328151702881
+      }
+    ]
+  },
+  "dependencies": {
+    "direct_prod": 4,
+    "direct_dev": 2,
+    "transitive_prod_packages": 46,
+    "transitive_all_packages": 342,
+    "direct_prod_names": [
+      "@anthropic-ai/sdk",
+      "dompurify",
+      "dotenv",
+      "marked"
+    ],
+    "node_modules_mb": 365.0354824066162,
+    "node_modules_files": 8452
+  },
+  "tests": {
+    "command": "npm test",
+    "ok": true,
+    "tests": 22,
+    "wall_seconds_median": 0.15249977899998157,
+    "runs": 5
+  }
+}
