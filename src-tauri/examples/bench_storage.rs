@@ -31,7 +31,12 @@ fn main() {
         std::fs::write(&out, json).unwrap();
         write.push(t.elapsed().as_secs_f64() * 1e3);
     }
-    let (p, v, s, w) = (median(parse), median(validate), median(serialize), median(write));
+    let (p, v, s, w) = (
+        median(parse),
+        median(validate),
+        median(serialize),
+        median(write),
+    );
     println!("{{\"bytes\":{},\"parse_ms\":{p:.1},\"validate_ms\":{v:.1},\"serialize_ms\":{s:.1},\"write_ms\":{w:.1},\"save_path_ms\":{:.1},\"load_path_ms\":{:.1}}}",
         text.len(), p + v + s + w, p + v);
 }
